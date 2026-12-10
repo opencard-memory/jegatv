@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JEGA TV - JoyGo News</title>
     <link rel="icon" type="image/png" href="https://opencard.uk/6fbe4b4a-c71d-49d3-94a6-c61399af811e.png">
+    <link rel="stylesheet" href="live/tv.css">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
         
@@ -190,32 +191,6 @@
         .reply-container { margin-left: 40px; margin-top: 10px; border-left: 2px solid var(--border); padding-left: 15px; }
         .reply-input-box { margin-top: 10px; display: none; }
 
-        .vod-container {
-            text-align: center;
-            padding: 60px 20px;
-            background: var(--bg-card);
-            border-radius: 15px;
-            border: 1px solid var(--border);
-            box-shadow: 0 4px 20px var(--shadow);
-            margin-top: 20px;
-        }
-        .vod-status-icon {
-            font-size: 60px;
-            margin-bottom: 20px;
-            display: block;
-        }
-        .vod-title {
-            font-size: 28px;
-            font-weight: 900;
-            color: var(--joygo-red);
-            margin-bottom: 15px;
-        }
-        .vod-desc {
-            color: var(--text-muted);
-            font-size: 18px;
-            margin-bottom: 30px;
-        }
-
         #nicknameModal {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 9999;
@@ -296,7 +271,7 @@
                 <li><a href="https://jegatv.joygonews.uk/weather/" target="_blank">날씨</a></li>
                 <li><a href="https://padlet.com/koreacomsearch/padlet-2ik5nqjo7y4q1qoh" target="_blank">게시판</a></li>
                 <li><a href="https://map.joygonews.uk/" target="_blank">지도</a></li>
-                <li><a onclick="location.hash = '#/vod'" id="navVod">실시간 VOD 보기</a></li>
+                <li><a href="#/vod" id="navVod">실시간 VOD 보기</a></li>
                 <li><a href="https://www.joygonews.uk" target="_blank" class="btn-external">조이고뉴스로 이동</a></li>
             </ul>
         </nav>
@@ -331,16 +306,44 @@
             </div>
         </section>
 
-        <section id="vodView">
-            <div class="vod-container">
-                <span class="vod-status-icon">🎬</span>
-                <h2 class="vod-title">곧 나올 예정이다 맨이야</h2>
-                <p class="vod-desc">열심히 준비하고 있으니 조금만 더 기다려달라구!</p>
+        <section id="vodView" aria-labelledby="tv-heading">
+            <div class="tv-heading">
+                <div><p class="tv-kicker">JEGA TV / CHZZK</p><h1 id="tv-heading">실시간 TV</h1><p class="tv-muted">등록된 치지직 채널을 선택하고 방송을 시청하세요.</p></div>
+                <a class="tv-button" href="live/">채널 관리 +</a>
+            </div>
+            <div class="tv-layout">
+                <div class="tv-main">
+                    <div class="tv-screen" id="tv-screen">
+                        <div id="tv-placeholder" class="tv-placeholder"><span aria-hidden="true">▣</span><strong>채널을 선택해 주세요</strong><small>방송이 진행 중인 채널에서 시청할 수 있습니다.</small></div>
+                        <div id="tv-frame-host"></div>
+                    </div>
+                    <div class="tv-info">
+                        <div class="tv-current"><span id="tv-current-number" class="tv-number">CH --</span><h2 id="tv-current-title">선택된 채널 없음</h2></div>
+                        <div class="tv-controls">
+                            <button type="button" id="tv-prev" class="tv-button" disabled>‹ 이전</button>
+                            <button type="button" id="tv-next" class="tv-button" disabled>다음 ›</button>
+                            <button type="button" id="tv-favorite" class="tv-button" disabled aria-pressed="false">☆ 즐겨찾기</button>
+                            <button type="button" id="tv-reload" class="tv-button" disabled>↻ 다시 연결</button>
+                            <button type="button" id="tv-fullscreen" class="tv-button" disabled>⛶ 전체 화면</button>
+                            <a id="tv-original" class="tv-button tv-primary" target="_blank" rel="noopener noreferrer" hidden>치지직에서 보기 ↗</a>
+                        </div>
+                        <p class="tv-muted" id="tv-playback-status" role="status">채널을 선택하면 외부 임베드 플레이어가 열립니다.</p>
+                        <p class="tv-note">임베드 플레이어는 비공식 외부 서비스입니다. 방송 종료, 로그인·연령 제한 또는 재생 오류가 있으면 치지직 원본에서 시청하세요. 채널 목록은 방송 편성표나 실시간 송출 상태를 보증하지 않습니다.</p>
+                    </div>
+                </div>
+                <aside class="tv-guide" aria-label="채널 목록">
+                    <div class="tv-guide-head"><div><h2>채널 목록</h2><span id="tv-count" class="tv-muted">0개 채널</span></div><button type="button" id="tv-refresh" class="tv-button" aria-label="채널 목록 새로고침">↻</button></div>
+                    <label class="tv-sr-only" for="tv-search">채널 검색</label><input id="tv-search" type="search" placeholder="채널 이름 또는 번호 검색" autocomplete="off">
+                    <div class="tv-tabs"><button type="button" id="tv-all" aria-pressed="true">전체 채널</button><button type="button" id="tv-only-favorites" aria-pressed="false">★ 즐겨찾기</button></div>
+                    <p id="tv-list-status" class="tv-muted" role="status">채널 목록을 불러오는 중…</p>
+                    <div id="tv-list" class="tv-list"></div>
+                </aside>
             </div>
         </section>
     </main>
 
     <div id="toast"></div>
+    <script type="module" src="live/tv.js"></script>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";

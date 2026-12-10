@@ -23,20 +23,21 @@
         <div class="text-center mb-8">
             <img src="https://opencard.uk/6fbe4b4a-c71d-49d3-94a6-c61399af811e.png" alt="Logo" class="h-20 mx-auto mb-4 drop-shadow-md">
             <h1 class="text-2xl font-bold text-slate-800">치지직 링크 매니저</h1>
-            <p class="text-slate-500 text-sm mt-1">라이브 조직 링크를 관리하세요</p>
+            <p class="text-slate-500 text-sm mt-1">등록한 라이브 채널은 JEGA TV 실시간 VOD 목록에 자동으로 표시됩니다.</p>
         </div>
 
         <!-- Input Form -->
         <div class="glass-morphism rounded-2xl p-6 shadow-xl mb-6">
             <div class="space-y-4">
+                <a href="../#/vod" class="block text-center text-sm font-bold text-green-700 hover:underline">← 실시간 TV 시청 화면으로</a>
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">제목</label>
-                    <input id="title-input" type="text" placeholder="방송 제목 또는 닉네임" 
+                    <input id="title-input" type="text" maxlength="100" placeholder="방송 제목 또는 닉네임" 
                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all bg-white">
                 </div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1">치지직 링크</label>
-                    <input id="link-input" type="text" placeholder="https://chzzk.naver.com/..." 
+                    <input id="link-input" type="text" maxlength="300" placeholder="https://chzzk.naver.com/live/채널ID" 
                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all bg-white">
                 </div>
                 <button id="submit-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
@@ -50,7 +51,7 @@
 
         <!-- List Section -->
         <div class="space-y-3">
-            <h2 class="text-lg font-bold text-slate-700 px-1">등록된 링크 리스트</h2>
+            <h2 class="text-lg font-bold text-slate-700 px-1">등록된 방송 채널</h2>
             <div id="links-container" class="space-y-3">
                 <!-- Data will be injected here -->
                 <div class="text-center py-10 text-slate-400">
@@ -61,160 +62,55 @@
         </div>
     </div>
 
-    <!-- Firebase Scripts -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, query, serverTimestamp, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-
-        // Firebase Configuration
-        const firebaseConfig = {
-            apiKey: "AIzaSyDOu8jfgNproVHenknRdsG-HPScyFMdO0k",
-            authDomain: "joygonews318.firebaseapp.com",
-            projectId: "joygonews318",
-            storageBucket: "joygonews318.firebasestorage.app",
-            messagingSenderId: "18066193272",
-            appId: "1:18066193272:web:8a5e0e8e8a82d3e870e68d",
-            measurementId: "G-YGPH1T655Y"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-        const auth = getAuth(app);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'joygo-chzzk-manager';
-
-        // UI Elements
+        import { parseChannel } from './channel-utils.js';
+        import { subscribeChannels, registerChannel, removeChannel } from './channel-store.js';
         const titleInput = document.getElementById('title-input');
         const linkInput = document.getElementById('link-input');
         const submitBtn = document.getElementById('submit-btn');
         const container = document.getElementById('links-container');
         const statusMsg = document.getElementById('status-msg');
-
-        let currentUser = null;
-
-        // Status Helper
-        const showStatus = (msg, isError = false) => {
-            statusMsg.textContent = msg;
-            statusMsg.className = `block text-center p-3 rounded-xl mb-4 text-sm font-medium ${isError ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`;
-            setTimeout(() => { statusMsg.className = 'hidden'; }, 3000);
-        };
-
-        // Auth
-        const initAuth = async () => {
-            try {
-                await signInAnonymously(auth);
-            } catch (error) {
-                console.error("Auth failed", error);
+        let rows = [], ready = false, timer;
+        function showStatus(msg, error = false) {
+            clearTimeout(timer); statusMsg.textContent = msg;
+            statusMsg.className = `block text-center p-3 rounded-xl mb-4 text-sm font-medium ${error ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`;
+            timer = setTimeout(() => { statusMsg.className = 'hidden'; }, 5000);
+        }
+        function render(items, cached) {
+            rows = items; ready = !cached; container.replaceChildren();
+            if (!items.length) { container.textContent = cached ? '서버 연결을 확인하는 중…' : '등록된 채널이 없습니다.'; return; }
+            const sorted = [...items].sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            for (const row of sorted) {
+                const parsed = parseChannel(row.link);
+                const card = document.createElement('div'); card.className = 'glass-morphism p-4 rounded-2xl flex items-center justify-between shadow-sm border border-slate-100 gap-3';
+                const text = document.createElement('div'); text.className = 'flex-1 min-w-0';
+                const title = document.createElement('h3'); title.className = 'font-bold text-slate-800 break-words'; title.textContent = String(row.title || '이름 없는 채널'); text.append(title);
+                const link = document.createElement(parsed ? 'a' : 'span'); link.className = 'text-xs text-blue-600 break-all block';
+                link.textContent = parsed ? parsed.link : '지원되지 않는 주소 · TV 목록에는 표시되지 않습니다.';
+                if (parsed) { link.href = parsed.link; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+                text.append(link);
+                const del = document.createElement('button'); del.type='button'; del.className='bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600'; del.textContent='삭제';
+                del.addEventListener('click', async () => {
+                    if (!confirm('이 채널을 TV 목록에서도 삭제하시겠습니까?')) return;
+                    del.disabled = true;
+                    try { await removeChannel(row.id); showStatus('삭제되었습니다.'); }
+                    catch (err) { console.error(err); showStatus('삭제 권한 또는 연결 상태를 확인해주세요.', true); del.disabled = false; }
+                });
+                card.append(text,del); container.append(card);
             }
-        };
-
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                currentUser = user;
-                loadLinks();
-            }
+        }
+        subscribeChannels(render, error => { console.error(error); ready = false; container.textContent = '목록을 불러오지 못했습니다. Firebase 권한과 연결 상태를 확인해주세요.'; });
+        submitBtn.addEventListener('click', async () => {
+            const title = titleInput.value.trim(); const channel = parseChannel(linkInput.value);
+            if (!title || title.length > 100 || !channel) { showStatus('제목과 올바른 치지직 채널/라이브 주소를 입력해주세요.', true); return; }
+            if (!ready) { showStatus('채널 목록 연결이 완료된 뒤 다시 시도해주세요.', true); return; }
+            if (rows.some(row => parseChannel(row.link)?.id === channel.id)) { showStatus('이미 등록된 채널입니다.', true); return; }
+            submitBtn.disabled = true; submitBtn.textContent = '등록 중…';
+            try { await registerChannel(title, channel.link); titleInput.value = ''; linkInput.value = ''; showStatus('등록 완료! 실시간 TV 목록에 표시됩니다.'); }
+            catch (error) { console.error(error); showStatus('등록 권한 또는 네트워크를 확인해주세요.', true); }
+            finally { submitBtn.disabled = false; submitBtn.textContent = '＋ 링크 등록하기'; }
         });
-
-        // Load Links (Real-time)
-        const loadLinks = () => {
-            const linksCol = collection(db, 'artifacts', appId, 'public', 'data', 'chzzk_links');
-            
-            onSnapshot(linksCol, (snapshot) => {
-                container.innerHTML = '';
-                const docs = [];
-                snapshot.forEach(doc => docs.push({ id: doc.id, ...doc.data() }));
-
-                // Sort by timestamp in memory (descending)
-                docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-
-                if (docs.length === 0) {
-                    container.innerHTML = '<div class="text-center py-10 bg-white rounded-2xl text-slate-400">등록된 링크가 없습니다.</div>';
-                    return;
-                }
-
-                docs.forEach(data => {
-                    const div = document.createElement('div');
-                    div.className = 'glass-morphism p-4 rounded-2xl flex items-center justify-between shadow-sm border border-slate-100 hover:shadow-md transition-shadow';
-                    div.innerHTML = `
-                        <div class="flex-1 min-w-0 mr-4">
-                            <h3 class="font-bold text-slate-800 truncate">${data.title}</h3>
-                            <a href="${data.link}" target="_blank" class="text-xs text-blue-500 hover:underline truncate block">${data.link}</a>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="window.open('${data.link}', '_blank')" class="bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-green-50 hover:text-green-600 transition-colors">
-                                <i class="fas fa-external-link-alt"></i>
-                            </button>
-                            <button data-id="${data.id}" class="delete-btn bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors">
-                                <i class="fas fa-trash-alt"></i>
-                            </button>
-                        </div>
-                    `;
-                    container.appendChild(div);
-                });
-
-                // Delete Logic
-                document.querySelectorAll('.delete-btn').forEach(btn => {
-                    btn.onclick = async (e) => {
-                        const id = e.currentTarget.getAttribute('data-id');
-                        try {
-                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'chzzk_links', id));
-                            showStatus('삭제되었습니다.');
-                        } catch (err) {
-                            showStatus('삭제 중 오류가 발생했습니다.', true);
-                        }
-                    };
-                });
-            }, (error) => {
-                console.error("Firestore error", error);
-                container.innerHTML = '<div class="text-center py-10 text-red-500 font-medium">데이터를 불러오는 중 오류가 발생했습니다.</div>';
-            });
-        };
-
-        // Submit Logic
-        submitBtn.onclick = async () => {
-            const title = titleInput.value.trim();
-            const link = linkInput.value.trim();
-
-            if (!title || !link) {
-                showStatus('제목과 링크를 모두 입력해주세요.', true);
-                return;
-            }
-
-            if (!link.includes('chzzk.naver.com')) {
-                showStatus('유효한 치지직 링크를 입력해주세요.', true);
-                return;
-            }
-
-            if (!currentUser) {
-                showStatus('인증 중입니다. 잠시 후 다시 시도해주세요.', true);
-                return;
-            }
-
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 등록 중...';
-
-            try {
-                const linksCol = collection(db, 'artifacts', appId, 'public', 'data', 'chzzk_links');
-                await addDoc(linksCol, {
-                    title,
-                    link,
-                    userId: currentUser.uid,
-                    createdAt: serverTimestamp()
-                });
-
-                titleInput.value = '';
-                linkInput.value = '';
-                showStatus('성공적으로 등록되었습니다!');
-            } catch (err) {
-                console.error(err);
-                showStatus('등록 중 오류가 발생했습니다.', true);
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fas fa-plus"></i> 링크 등록하기';
-            }
-        };
-
-        initAuth();
+        for (const field of [titleInput,linkInput]) field.addEventListener('keydown', event => { if (event.key === 'Enter' && !submitBtn.disabled) submitBtn.click(); });
     </script>
 </body>
 </html>
