@@ -1,4 +1,4 @@
-// Accept only canonical public CHZZK channel/live links; no arbitrary embeds.
+// Only recognized HTTPS channel links are accepted. Never embed arbitrary URLs.
 export function parseChannel(value) {
     if (typeof value !== 'string') return null;
     const raw = value.trim();
@@ -6,11 +6,23 @@ export function parseChannel(value) {
     let url;
     try { url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); }
     catch { return null; }
-    if (url.origin !== 'https://chzzk.naver.com' || url.username || url.password) return null;
-    const match = url.pathname.match(/^\/(?:live\/)?([a-f0-9]{32})\/?$/i);
+    if (url.username || url.password || url.port) return null;
+    if (url.origin === 'https://chzzk.naver.com') {
+        const match = url.pathname.match(/^\/(?:live\/)?([a-f0-9]{32})\/?$/i);
+        if (!match) return null;
+        const id = match[1].toLowerCase();
+        // Preserve legacy CHZZK favorite IDs.
+        return { id, platform: 'chzzk', platformLabel: '치지직', channelId: id, link: `https://chzzk.naver.com/live/${id}` };
+    }
+    const playHosts = ['play.sooplive.co.kr', 'play.sooplive.com', 'play.afreecatv.com'];
+    const stationHosts = ['ch.sooplive.co.kr', 'ch.sooplive.com', 'bj.afreecatv.com'];
+    const isPlay = playHosts.includes(url.hostname);
+    if (!['https:', 'http:'].includes(url.protocol) || (!isPlay && !stationHosts.includes(url.hostname))) return null;
+    const match = url.pathname.match(isPlay ? /^\/([a-zA-Z0-9_]{1,64})(?:\/\d+)?(?:\/embed)?\/?$/ : /^\/([a-zA-Z0-9_]{1,64})\/?$/);
     if (!match) return null;
-    const id = match[1].toLowerCase();
-    return { id, link: `https://chzzk.naver.com/live/${id}` };
+    const channelId = match[1].toLowerCase();
+    // Store the persistent channel URL, not an expiring broadcast number.
+    return { id: `soop:${channelId}`, platform: 'soop', platformLabel: 'SOOP', channelId, link: `https://play.sooplive.co.kr/${channelId}` };
 }
 export function normalizeChannels(rows) {
     const sorted = [...rows].sort((a,b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0) || String(a.id).localeCompare(String(b.id)));
@@ -22,4 +34,10 @@ export function normalizeChannels(rows) {
         return [{ ...channel, title: String(row.title || '').trim().slice(0,100) || '이름 없는 채널', number: seen.size }];
     });
 }
-export const playerUrl = id => `https://chzzk-embed-player.netlify.app/${encodeURIComponent(id)}`;
+export function playerUrl(channel) {
+    const parsed = parseChannel(channel?.link);
+    if (!parsed) return null;
+    return parsed.platform === 'soop'
+        ? `${parsed.link}/embed`
+        : `https://chzzk-embed-player.netlify.app/${encodeURIComponent(parsed.channelId)}`;
+}

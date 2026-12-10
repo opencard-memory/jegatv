@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JEGA TV - JoyGo News</title>
     <link rel="icon" type="image/png" href="https://logo.joygonews.uk/6fbe4b4a-c71d-49d3-94a6-c61399af811e.png">
-    <link rel="stylesheet" href="live/tv.css">
+    <link rel="stylesheet" href="live/tv.css?v=soop1">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
         
@@ -308,7 +308,7 @@
 
         <section id="vodView" aria-labelledby="tv-heading">
             <div class="tv-heading">
-                <div><p class="tv-kicker">JEGA TV / CHZZK</p><h1 id="tv-heading">실시간 TV</h1><p class="tv-muted">등록된 치지직 채널을 선택하고 방송을 시청하세요.</p></div>
+                <div><p class="tv-kicker">JEGA TV / CHZZK &amp; SOOP</p><h1 id="tv-heading">실시간 TV</h1><p class="tv-muted">치지직과 SOOP 채널을 선택하고 방송을 시청하세요.</p></div>
                 <a class="tv-button" href="live/">채널 관리 +</a>
             </div>
             <div class="tv-layout">
@@ -325,16 +325,17 @@
                             <button type="button" id="tv-favorite" class="tv-button" disabled aria-pressed="false">☆ 즐겨찾기</button>
                             <button type="button" id="tv-reload" class="tv-button" disabled>↻ 다시 연결</button>
                             <button type="button" id="tv-fullscreen" class="tv-button" disabled>⛶ 전체 화면</button>
-                            <a id="tv-original" class="tv-button tv-primary" target="_blank" rel="noopener noreferrer" hidden>치지직에서 보기 ↗</a>
+                            <a id="tv-original" class="tv-button tv-primary" target="_blank" rel="noopener noreferrer" hidden>원본에서 보기 ↗</a>
                         </div>
                         <p class="tv-muted" id="tv-playback-status" role="status">채널을 선택하면 외부 임베드 플레이어가 열립니다.</p>
-                        <p class="tv-note">임베드 플레이어는 비공식 외부 서비스입니다. 방송 종료, 로그인·연령 제한 또는 재생 오류가 있으면 치지직 원본에서 시청하세요. 채널 목록은 방송 편성표나 실시간 송출 상태를 보증하지 않습니다.</p>
+                        <p class="tv-note">치지직은 비공식 임베드, SOOP은 자체 퍼가기 플레이어를 사용합니다. 방송 종료, 로그인·연령 제한 또는 재생 오류가 있으면 해당 플랫폼 원본에서 시청하세요. 채널 목록은 방송 편성표나 실시간 송출 상태를 보증하지 않습니다.</p>
                     </div>
                 </div>
                 <aside class="tv-guide" aria-label="채널 목록">
                     <div class="tv-guide-head"><div><h2>채널 목록</h2><span id="tv-count" class="tv-muted">0개 채널</span></div><button type="button" id="tv-refresh" class="tv-button" aria-label="채널 목록 새로고침">↻</button></div>
-                    <label class="tv-sr-only" for="tv-search">채널 검색</label><input id="tv-search" type="search" placeholder="채널 이름 또는 번호 검색" autocomplete="off">
+                    <label class="tv-sr-only" for="tv-search">채널 검색</label><input id="tv-search" type="search" placeholder="채널 이름, 번호 또는 플랫폼 검색" autocomplete="off">
                     <div class="tv-tabs"><button type="button" id="tv-all" aria-pressed="true">전체 채널</button><button type="button" id="tv-only-favorites" aria-pressed="false">★ 즐겨찾기</button></div>
+                    <label class="tv-sr-only" for="tv-platform">플랫폼 선택</label><select id="tv-platform"><option value="all">모든 플랫폼</option><option value="chzzk">치지직</option><option value="soop">SOOP (숲)</option></select>
                     <p id="tv-list-status" class="tv-muted" role="status">채널 목록을 불러오는 중…</p>
                     <div id="tv-list" class="tv-list"></div>
                 </aside>
@@ -343,7 +344,7 @@
     </main>
 
     <div id="toast"></div>
-    <script type="module" src="live/tv.js"></script>
+    <script type="module" src="live/tv.js?v=soop1"></script>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";

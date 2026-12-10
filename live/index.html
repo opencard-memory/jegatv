@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>치지직 링크 등록기</title>
+    <title>라이브 채널 등록기</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
@@ -22,7 +22,7 @@
         <!-- Logo & Header -->
         <div class="text-center mb-8">
             <img src="https://logo.joygonews.uk/6fbe4b4a-c71d-49d3-94a6-c61399af811e.png" alt="Logo" class="h-20 mx-auto mb-4 drop-shadow-md">
-            <h1 class="text-2xl font-bold text-slate-800">치지직 링크 매니저</h1>
+            <h1 class="text-2xl font-bold text-slate-800">치지직 · SOOP 채널 매니저</h1>
             <p class="text-slate-500 text-sm mt-1">등록한 라이브 채널은 JEGA TV 실시간 VOD 목록에 자동으로 표시됩니다.</p>
         </div>
 
@@ -36,9 +36,11 @@
                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all bg-white">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1">치지직 링크</label>
-                    <input id="link-input" type="text" maxlength="300" placeholder="https://chzzk.naver.com/live/채널ID" 
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">치지직 / SOOP 라이브 링크</label>
+                    <input id="link-input" type="text" maxlength="300" placeholder="라이브 또는 채널 주소" 
                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all bg-white">
+                    <p class="text-xs text-slate-500 mt-2">치지직: chzzk.naver.com/live/채널ID<br>SOOP: play.sooplive.co.kr/방송국ID (방송번호 포함 주소도 가능)</p>
+                    <p id="platform-preview" class="text-sm font-semibold text-blue-700 mt-1" aria-live="polite"></p>
                 </div>
                 <button id="submit-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
                     <i class="fas fa-plus"></i> 링크 등록하기
@@ -63,11 +65,13 @@
     </div>
 
     <script type="module">
-        import { parseChannel } from './channel-utils.js';
+        import { parseChannel } from './channel-utils.js?v=soop1';
         import { subscribeChannels, registerChannel, removeChannel, enableChannelAnalytics } from './channel-store.js';
         enableChannelAnalytics();
         const titleInput = document.getElementById('title-input');
         const linkInput = document.getElementById('link-input');
+        const platformPreview = document.getElementById('platform-preview');
+        linkInput.addEventListener('input', () => { const parsed = parseChannel(linkInput.value); platformPreview.textContent = parsed ? `인식된 플랫폼: ${parsed.platformLabel}` : (linkInput.value.trim() ? '지원되는 라이브 주소를 입력해주세요.' : ''); });
         const submitBtn = document.getElementById('submit-btn');
         const container = document.getElementById('links-container');
         const statusMsg = document.getElementById('status-msg');
@@ -86,6 +90,7 @@
                 const card = document.createElement('div'); card.className = 'glass-morphism p-4 rounded-2xl flex items-center justify-between shadow-sm border border-slate-100 gap-3';
                 const text = document.createElement('div'); text.className = 'flex-1 min-w-0';
                 const title = document.createElement('h3'); title.className = 'font-bold text-slate-800 break-words'; title.textContent = String(row.title || '이름 없는 채널'); text.append(title);
+                if (parsed) { const badge = document.createElement('span'); badge.className = parsed.platform === 'soop' ? 'text-xs font-bold text-blue-700' : 'text-xs font-bold text-green-700'; badge.textContent = parsed.platformLabel; text.append(badge); }
                 const link = document.createElement(parsed ? 'a' : 'span'); link.className = 'text-xs text-blue-600 break-all block';
                 link.textContent = parsed ? parsed.link : '지원되지 않는 주소 · TV 목록에는 표시되지 않습니다.';
                 if (parsed) { link.href = parsed.link; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
@@ -103,11 +108,11 @@
         subscribeChannels(render, error => { console.error(error); ready = false; container.textContent = '목록을 불러오지 못했습니다. Firebase 권한과 연결 상태를 확인해주세요.'; });
         submitBtn.addEventListener('click', async () => {
             const title = titleInput.value.trim(); const channel = parseChannel(linkInput.value);
-            if (!title || title.length > 100 || !channel) { showStatus('제목과 올바른 치지직 채널/라이브 주소를 입력해주세요.', true); return; }
+            if (!title || title.length > 100 || !channel) { showStatus('제목과 올바른 치지직 또는 SOOP 채널/라이브 주소를 입력해주세요.', true); return; }
             if (!ready) { showStatus('채널 목록 연결이 완료된 뒤 다시 시도해주세요.', true); return; }
             if (rows.some(row => parseChannel(row.link)?.id === channel.id)) { showStatus('이미 등록된 채널입니다.', true); return; }
             submitBtn.disabled = true; submitBtn.textContent = '등록 중…';
-            try { await registerChannel(title, channel.link); titleInput.value = ''; linkInput.value = ''; showStatus('등록 완료! 실시간 TV 목록에 표시됩니다.'); }
+            try { await registerChannel(title, channel.link); titleInput.value = ''; linkInput.value = ''; platformPreview.textContent = ''; showStatus('등록 완료! 실시간 TV 목록에 표시됩니다.'); }
             catch (error) { console.error(error); showStatus('등록 권한 또는 네트워크를 확인해주세요.', true); }
             finally { submitBtn.disabled = false; submitBtn.textContent = '＋ 링크 등록하기'; }
         });
