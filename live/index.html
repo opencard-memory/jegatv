@@ -64,7 +64,8 @@
 
     <script type="module">
         import { parseChannel } from './channel-utils.js';
-        import { subscribeChannels, registerChannel, removeChannel } from './channel-store.js';
+        import { subscribeChannels, registerChannel, removeChannel, enableChannelAnalytics } from './channel-store.js';
+        enableChannelAnalytics();
         const titleInput = document.getElementById('title-input');
         const linkInput = document.getElementById('link-input');
         const submitBtn = document.getElementById('submit-btn');

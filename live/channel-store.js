@@ -1,14 +1,23 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, deleteDoc, doc } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 const config = {
     apiKey: 'AIzaSyDOu8jfgNproVHenknRdsG-HPScyFMdO0k',
     authDomain: 'joygonews318.firebaseapp.com', projectId: 'joygonews318',
     storageBucket: 'joygonews318.firebasestorage.app', messagingSenderId: '18066193272',
-    appId: '1:18066193272:web:8a5e0e8e8a82d3e870e68d'
+    appId: '1:18066193272:web:e425fee8bc6deb4070e68d',
+    measurementId: 'G-MRLBC2RXTT'
 };
 // Independent auth session: opening TV must not sign the news user out.
 const app = initializeApp(config, 'jega-tv-channels');
+// Initialize Analytics only on the standalone live registration page.
+export function enableChannelAnalytics() {
+    return import('https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js')
+        .then(async ({ getAnalytics, isSupported }) => {
+            if (await isSupported()) getAnalytics(app);
+        })
+        .catch(error => console.warn('Firebase Analytics initialization failed:', error));
+}
 const db = getFirestore(app);
 const auth = getAuth(app);
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'joygo-chzzk-manager';
