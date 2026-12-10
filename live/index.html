@@ -39,7 +39,7 @@
                     <label class="block text-sm font-semibold text-slate-700 mb-1">치지직 / SOOP 라이브 링크</label>
                     <input id="link-input" type="text" maxlength="300" placeholder="라이브 또는 채널 주소" 
                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-green-500 transition-all bg-white">
-                    <p class="text-xs text-slate-500 mt-2">치지직: chzzk.naver.com/live/채널ID<br>SOOP: play.sooplive.co.kr/방송국ID (방송번호 포함 주소도 가능)</p>
+                    <p class="text-xs text-slate-500 mt-2">치지직: chzzk.naver.com/live/채널ID<br>SOOP: www.sooplive.com/station/방송국ID<br>또는 play.sooplive.com/방송국ID (기존 주소도 가능)</p>
                     <p id="platform-preview" class="text-sm font-semibold text-blue-700 mt-1" aria-live="polite"></p>
                 </div>
                 <button id="submit-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
@@ -65,7 +65,7 @@
     </div>
 
     <script type="module">
-        import { parseChannel } from './channel-utils.js?v=soop1';
+        import { parseChannel } from './channel-utils.js?v=soop2';
         import { subscribeChannels, registerChannel, removeChannel, enableChannelAnalytics } from './channel-store.js';
         enableChannelAnalytics();
         const titleInput = document.getElementById('title-input');

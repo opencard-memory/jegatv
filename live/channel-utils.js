@@ -16,13 +16,15 @@ export function parseChannel(value) {
     }
     const playHosts = ['play.sooplive.co.kr', 'play.sooplive.com', 'play.afreecatv.com'];
     const stationHosts = ['ch.sooplive.co.kr', 'ch.sooplive.com', 'bj.afreecatv.com'];
+    const portalHosts = ['www.sooplive.com', 'sooplive.com', 'www.sooplive.co.kr', 'sooplive.co.kr'];
     const isPlay = playHosts.includes(url.hostname);
-    if (!['https:', 'http:'].includes(url.protocol) || (!isPlay && !stationHosts.includes(url.hostname))) return null;
-    const match = url.pathname.match(isPlay ? /^\/([a-zA-Z0-9_]{1,64})(?:\/\d+)?(?:\/embed)?\/?$/ : /^\/([a-zA-Z0-9_]{1,64})\/?$/);
+    const isPortal = portalHosts.includes(url.hostname);
+    if (!['https:', 'http:'].includes(url.protocol) || (!isPlay && !isPortal && !stationHosts.includes(url.hostname))) return null;
+    const match = url.pathname.match(isPlay ? /^\/([a-zA-Z0-9_]{1,64})(?:\/\d+)?(?:\/embed)?\/?$/ : isPortal ? /^\/station\/([a-zA-Z0-9_]{1,64})\/?$/ : /^\/([a-zA-Z0-9_]{1,64})\/?$/);
     if (!match) return null;
     const channelId = match[1].toLowerCase();
     // Store the persistent channel URL, not an expiring broadcast number.
-    return { id: `soop:${channelId}`, platform: 'soop', platformLabel: 'SOOP', channelId, link: `https://play.sooplive.co.kr/${channelId}` };
+    return { id: `soop:${channelId}`, platform: 'soop', platformLabel: 'SOOP', channelId, link: `https://play.sooplive.com/${channelId}` };
 }
 export function normalizeChannels(rows) {
     const sorted = [...rows].sort((a,b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0) || String(a.id).localeCompare(String(b.id)));

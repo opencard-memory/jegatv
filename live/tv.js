@@ -1,4 +1,4 @@
-import { normalizeChannels, playerUrl } from './channel-utils.js?v=soop1';
+import { normalizeChannels, playerUrl } from './channel-utils.js?v=soop2';
 import { subscribeChannels } from './channel-store.js';
 const $ = id => document.getElementById(`tv-${id}`);
 const storageKey = 'jega-tv-favorites-v1';
