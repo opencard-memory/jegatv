@@ -456,6 +456,7 @@
             const q = new URLSearchParams({ response_type:'code', client_id:'jega-tv', redirect_uri:redirectUri, scope:'openid email profile services', state:st, code_challenge:challenge, code_challenge_method:'S256' });
             location.href = 'https://account.opencard.uk/oauth/authorize?' + q.toString();
         };
+        if (new URLSearchParams(location.search).get('one') === '1') { try { history.replaceState({}, '', location.pathname + location.hash); } catch (e) {} window.loginOne(); }
         window.showToast = (m) => {
             const t = document.getElementById('toast');
             t.innerText = m; t.style.display='block';
