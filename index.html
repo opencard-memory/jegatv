@@ -427,7 +427,7 @@
                     </div>
                 `;
             } else {
-                container.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><button onclick="window.login()" style="padding:5px 12px; background:var(--joygo-red); color:white; border:none; border-radius:20px; cursor:pointer; font-size:12px; font-weight:bold;">로그인</button><button onclick="window.loginOne()" style="padding:5px 10px; background:transparent; color:var(--joygo-red); border:1px solid var(--joygo-red); border-radius:20px; cursor:pointer; font-size:11.5px; font-weight:700;">OpenCard One로 로그인</button></div>`;
+                container.innerHTML = `<button onclick="window.login()" title="OpenCard One로 로그인" style="padding:5px 12px; background:var(--joygo-red); color:white; border:none; border-radius:20px; cursor:pointer; font-size:12px; font-weight:bold;">로그인</button>`;
             }
         }
 
@@ -445,7 +445,7 @@
             return minutes;
         }
 
-        window.login = () => signInWithPopup(auth, provider);
+        window.login = () => window.loginOne();
         window.loginOne = async () => {
             const b64u = (buf) => { const b = new Uint8Array(buf); let x = ''; for (let i = 0; i < b.length; i++) x += String.fromCharCode(b[i]); return btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
             const a = new Uint8Array(32); crypto.getRandomValues(a); const verifier = b64u(a);
