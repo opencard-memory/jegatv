@@ -74,6 +74,7 @@
             border: none;
             font-weight: 700;
             cursor: pointer;
+            white-space: nowrap;
             transition: all 0.2s;
         }
         .btn-primary { background: var(--joygo-red); color: white; }
@@ -186,6 +187,21 @@
         @media (max-width: 900px) {
             .weather-grid { grid-template-columns: 1fr; }
             main { padding: 20px 5%; }
+        }
+        @media (max-width: 600px) {
+            header { padding: 12px 14px; }
+            .logo img { height: 34px; }
+            main { padding: 18px 14px 30px; }
+            .search-container { flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+            .search-container input { flex: 1 1 100%; min-width: 0; padding: 12px 14px; }
+            .search-container .btn { flex: 1 1 0; padding: 12px 10px; font-size: 14px; }
+            .card { padding: 22px 16px; border-radius: 20px; }
+            .city-name { font-size: 24px; }
+            .temp-large { font-size: 80px; }
+            .weather-icon-main { width: 110px; }
+            .condition-text { font-size: 19px; }
+            .detail-item { padding: 12px; }
+            footer { padding: 28px 14px; }
         }
     </style>
 </head>
