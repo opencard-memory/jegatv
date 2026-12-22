@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /oauth
+
+Sitemap: https://jegatv.joygonews.uk/sitemap.xml
