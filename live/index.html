@@ -26,6 +26,13 @@
             <p class="text-slate-500 text-sm mt-1">등록한 라이브 채널은 JEGA TV 실시간 VOD 목록에 자동으로 표시됩니다.</p>
         </div>
 
+        <!-- OpenCard One 로그인 안내 (채널 등록·수정·삭제는 로그인 필수) -->
+        <div id="login-required" class="rounded-2xl p-4 mb-4 shadow-md bg-amber-50 border border-amber-200">
+            <p class="text-sm font-semibold text-amber-800 mb-2"><i class="fas fa-lock mr-1"></i> 채널 등록·수정·삭제는 OpenCard One 로그인 후 이용할 수 있어요.</p>
+            <button id="login-one-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-sm transition">OpenCard One로 로그인</button>
+        </div>
+        <div id="logged-in-note" class="hidden rounded-2xl p-3 mb-4 bg-green-50 border border-green-200 text-xs font-semibold text-green-700 text-center">OpenCard One 로그인됨 · 채널을 등록·수정·삭제할 수 있어요.</div>
+
         <!-- Input Form -->
         <div class="glass-morphism rounded-2xl p-6 shadow-xl mb-6">
             <div class="space-y-4">
@@ -65,8 +72,8 @@
     </div>
 
     <script type="module">
-        import { parseChannel } from './channel-utils.js?v=soop2';
-        import { subscribeChannels, registerChannel, removeChannel, enableChannelAnalytics } from './channel-store.js';
+        import { parseChannel } from './channel-utils.js?v=20261223b';
+        import { subscribeChannels, registerChannel, removeChannel, updateChannel, enableChannelAnalytics, isLoggedIn, loginWithOne } from './channel-store.js?v=20261223a';
         enableChannelAnalytics();
         const titleInput = document.getElementById('title-input');
         const linkInput = document.getElementById('link-input');
@@ -75,6 +82,15 @@
         const submitBtn = document.getElementById('submit-btn');
         const container = document.getElementById('links-container');
         const statusMsg = document.getElementById('status-msg');
+        const loginRequired = document.getElementById('login-required');
+        const loggedInNote = document.getElementById('logged-in-note');
+        document.getElementById('login-one-btn').addEventListener('click', () => { loginWithOne().catch(() => {}); });
+        function refreshLoginUi() {
+            const on = isLoggedIn();
+            loginRequired.classList.toggle('hidden', on);
+            loggedInNote.classList.toggle('hidden', !on);
+        }
+        refreshLoginUi();
         let rows = [], ready = false, timer;
         function showStatus(msg, error = false) {
             clearTimeout(timer); statusMsg.textContent = msg;
@@ -82,9 +98,10 @@
             timer = setTimeout(() => { statusMsg.className = 'hidden'; }, 5000);
         }
         function render(items, cached) {
-            rows = items; ready = !cached; container.replaceChildren();
+            rows = items; ready = !cached; container.replaceChildren(); refreshLoginUi();
             if (!items.length) { container.textContent = cached ? '서버 연결을 확인하는 중…' : '등록된 채널이 없습니다.'; return; }
-            const sorted = [...items].sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            const sorted = [...items].sort((a,b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+            const on = isLoggedIn();
             for (const row of sorted) {
                 const parsed = parseChannel(row.link);
                 const card = document.createElement('div'); card.className = 'glass-morphism p-4 rounded-2xl flex items-center justify-between shadow-sm border border-slate-100 gap-3';
@@ -95,25 +112,43 @@
                 link.textContent = parsed ? parsed.link : '지원되지 않는 주소 · TV 목록에는 표시되지 않습니다.';
                 if (parsed) { link.href = parsed.link; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
                 text.append(link);
-                const del = document.createElement('button'); del.type='button'; del.className='bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600'; del.textContent='삭제';
-                del.addEventListener('click', async () => {
-                    if (!confirm('이 채널을 TV 목록에서도 삭제하시겠습니까?')) return;
-                    del.disabled = true;
-                    try { await removeChannel(row.id); showStatus('삭제되었습니다.'); }
-                    catch (err) { console.error(err); showStatus('삭제 권한 또는 연결 상태를 확인해주세요.', true); del.disabled = false; }
-                });
-                card.append(text,del); container.append(card);
+                if (!on) { const note = document.createElement('p'); note.className = 'text-[11px] text-amber-700 mt-1'; note.textContent = '수정·삭제는 OpenCard One 로그인 후 가능'; text.append(note); }
+                const actions = document.createElement('div'); actions.className = 'flex items-center gap-1.5 flex-none';
+                if (on) {
+                    const edit = document.createElement('button'); edit.type='button'; edit.className='bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 text-xs font-semibold'; edit.textContent='수정';
+                    edit.addEventListener('click', async () => {
+                        const newTitle = prompt('새 제목 (100자 이하):', row.title || '');
+                        if (newTitle === null) return;
+                        let newLink = prompt('새 링크 (그대로 두려면 취소):', row.link || '');
+                        if (newLink === null) newLink = row.link;
+                        const ch = parseChannel(newLink);
+                        if (!newTitle.trim() || !ch) { showStatus('제목과 올바른 치지직 또는 SOOP 주소를 입력해주세요.', true); return; }
+                        edit.disabled = true;
+                        try { await updateChannel(row.id, { title: newTitle.trim(), link: ch.link }); showStatus('수정되었습니다.'); }
+                        catch (err) { console.error(err); showStatus(err.message || '수정 권한 또는 연결 상태를 확인해주세요.', true); edit.disabled = false; }
+                    });
+                    const del = document.createElement('button'); del.type='button'; del.className='bg-slate-100 p-2 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600 text-xs font-semibold'; del.textContent='삭제';
+                    del.addEventListener('click', async () => {
+                        if (!confirm('이 채널을 TV 목록에서도 삭제하시겠습니까?')) return;
+                        del.disabled = true;
+                        try { await removeChannel(row.id); showStatus('삭제되었습니다.'); }
+                        catch (err) { console.error(err); showStatus(err.message || '삭제 권한 또는 연결 상태를 확인해주세요.', true); del.disabled = false; }
+                    });
+                    actions.append(edit, del);
+                }
+                card.append(text, actions); container.append(card);
             }
         }
-        subscribeChannels(render, error => { console.error(error); ready = false; container.textContent = '목록을 불러오지 못했습니다. Firebase 권한과 연결 상태를 확인해주세요.'; });
+        subscribeChannels(render, error => { console.error(error); ready = false; container.textContent = '목록을 불러오지 못했습니다. 서버 연결 상태를 확인해주세요.'; });
         submitBtn.addEventListener('click', async () => {
+            if (!isLoggedIn()) { showStatus('채널 등록은 OpenCard One 로그인이 필요합니다.', true); return; }
             const title = titleInput.value.trim(); const channel = parseChannel(linkInput.value);
             if (!title || title.length > 100 || !channel) { showStatus('제목과 올바른 치지직 또는 SOOP 채널/라이브 주소를 입력해주세요.', true); return; }
             if (!ready) { showStatus('채널 목록 연결이 완료된 뒤 다시 시도해주세요.', true); return; }
             if (rows.some(row => parseChannel(row.link)?.id === channel.id)) { showStatus('이미 등록된 채널입니다.', true); return; }
             submitBtn.disabled = true; submitBtn.textContent = '등록 중…';
             try { await registerChannel(title, channel.link); titleInput.value = ''; linkInput.value = ''; platformPreview.textContent = ''; showStatus('등록 완료! 실시간 TV 목록에 표시됩니다.'); }
-            catch (error) { console.error(error); showStatus('등록 권한 또는 네트워크를 확인해주세요.', true); }
+            catch (error) { console.error(error); showStatus(error.message || '등록 권한 또는 네트워크를 확인해주세요.', true); }
             finally { submitBtn.disabled = false; submitBtn.textContent = '＋ 링크 등록하기'; }
         });
         for (const field of [titleInput,linkInput]) field.addEventListener('keydown', event => { if (event.key === 'Enter' && !submitBtn.disabled) submitBtn.click(); });

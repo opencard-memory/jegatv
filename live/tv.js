@@ -1,5 +1,5 @@
-import { normalizeChannels, playerUrl } from './channel-utils.js?v=soop2';
-import { subscribeChannels } from './channel-store.js';
+import { normalizeChannels, playerUrl } from './channel-utils.js?v=20261223b';
+import { subscribeChannels } from './channel-store.js?v=20261223a';
 const $ = id => document.getElementById(`tv-${id}`);
 const storageKey = 'jega-tv-favorites-v1';
 let favorites = new Set();
@@ -82,7 +82,7 @@ function connect() {
         if (selected && !channels.some(ch => ch.id === selected) && !cached) { stopPlayer(); selected = null; $('playback-status').textContent = '선택한 채널이 목록에서 삭제되었습니다.'; }
         $('list-status').textContent = channels.length ? (cached ? '저장된 목록 · 서버 연결 확인 중' : '채널 목록 실시간 연동 중') : (cached ? '서버에서 채널을 확인하는 중…' : '등록된 라이브 채널이 없습니다. 채널 관리에서 추가하세요.');
         renderList();
-    }, error => { console.error('TV channel list',error); if (active) $('list-status').textContent = `목록 연결 실패${error?.code ? ` (${error.code})` : ''} · Firebase 권한 또는 네트워크를 확인하세요.`; });
+    }, error => { console.error('TV channel list',error); if (active) $('list-status').textContent = `목록 연결 실패${error?.message ? ` (${error.message})` : ''} · 서버 연결을 확인하세요.`; });
 }
 function route() {
     const onTV = location.hash === '#/vod';

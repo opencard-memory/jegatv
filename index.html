@@ -390,76 +390,45 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
     </main>
 
     <div id="toast"></div>
-    <script type="module" src="live/tv.js?v=soop2"></script>
+    <script type="module" src="live/tv.js?v=20261223a"></script>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-        import { getFirestore, collection, addDoc, getDocs, getDoc, doc, setDoc, query, orderBy, serverTimestamp, onSnapshot, updateDoc, deleteDoc, increment } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDOu8jfgNproVHenknRdsG-HPScyFMdO0k",
-            authDomain: "joygonews318.firebaseapp.com",
-            projectId: "joygonews318",
-            storageBucket: "joygonews318.firebasestorage.app",
-            messagingSenderId: "18066193272",
-            appId: "1:18066193272:web:e425fee8bc6deb4070e68d",
-            measurementId: "G-MRLBC2RXTT"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        import('https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js')
-            .then(async ({ getAnalytics, isSupported }) => {
-                if (await isSupported()) getAnalytics(app);
-            })
-            .catch(error => console.warn('Firebase Analytics initialization failed:', error));
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        const provider = new GoogleAuthProvider();
+        import { api, loadMe, loginOne, logout } from './jg-api.js';
 
         let allNews = [];
         let currentNewsId = null;
+        let currentUser = null;
         let userNickname = "";
-        let unsubscribeComments = null;
+        let commentTimer = null;
+        let commentMap = {};
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
         async function checkUserProfile(user) {
             if (!user) return;
-            const userDocRef = doc(db, "users", user.uid);
-            const userSnap = await getDoc(userDocRef);
-
-            if (userSnap.exists()) {
-                userNickname = userSnap.data().nickname;
+            if (user.nickname) {
+                userNickname = user.nickname;
                 updateAuthUI(user);
-            } else {
-                const modal = document.getElementById('nicknameModal');
-                const nickInput = document.getElementById('nicknameInput');
-                const saveBtn = document.getElementById('saveNicknameBtn');
-                
-                modal.style.display = 'flex';
-                nickInput.value = user.displayName;
-
-                saveBtn.onclick = async () => {
-                    const nick = nickInput.value.trim();
-                    if (!nick) return alert("닉네임을 입력해주세요.");
-                    
-                    try {
-                        await setDoc(userDocRef, {
-                            uid: user.uid,
-                            nickname: nick,
-                            photoURL: user.photoURL,
-                            email: user.email,
-                            createdAt: serverTimestamp()
-                        });
-                        userNickname = nick;
-                        modal.style.display = 'none';
-                        updateAuthUI(user);
-                        window.showToast("닉네임 설정 완료!");
-                    } catch (e) {
-                        console.error(e);
-                        alert("설정 중 오류가 발생했습니다.");
-                    }
-                };
+                return;
             }
+            const modal = document.getElementById('nicknameModal');
+            const nickInput = document.getElementById('nicknameInput');
+            const saveBtn = document.getElementById('saveNicknameBtn');
+            modal.style.display = 'flex';
+            nickInput.value = (user.email || '').split('@')[0];
+            saveBtn.onclick = async () => {
+                const nick = nickInput.value.trim();
+                if (!nick) return alert("닉네임을 입력해주세요.");
+                try {
+                    const j = await api('/api/joygonews2/me', { method: 'PATCH', body: { nickname: nick } });
+                    user.nickname = j.user.nickname; userNickname = j.user.nickname;
+                    modal.style.display = 'none';
+                    updateAuthUI(user);
+                    window.showToast("닉네임 설정 완료!");
+                } catch (e) {
+                    console.error(e);
+                    alert(e.message || "설정 중 오류가 발생했습니다.");
+                }
+            };
         }
 
         function updateAuthUI(user) {
@@ -467,9 +436,9 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             if (user) {
                 container.innerHTML = `
                     <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="font-size:12px; font-weight:bold; color:var(--joygo-red)">${userNickname}님</span>
+                        <span style="font-size:12px; font-weight:bold; color:var(--joygo-red)">${esc(userNickname)}님</span>
                         <a href="/account/" style="font-size:11.5px; font-weight:700; color:var(--joygo-red); text-decoration:none; padding:4px 7px; border:1px solid var(--border); border-radius:12px">계정 관리</a>
-                        <img src="${user.photoURL}" style="width:30px; border-radius:50%; cursor:pointer" title="로그아웃" onclick="window.handleSignOut()">
+                        <img src="${esc(user.photoURL || 'https://www.gstatic.com/images/branding/product/2x/avatar_anonymous_96x96dp.png')}" style="width:30px; border-radius:50%; cursor:pointer" title="로그아웃" onclick="window.handleSignOut()">
                     </div>
                 `;
             } else {
@@ -479,8 +448,9 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
 
         window.handleSignOut = () => {
             if (confirm('로그아웃 하시겠습니까?')) {
-                signOut(auth);
-                userNickname = "";
+                logout();
+                currentUser = null; userNickname = "";
+                updateAuthUI(null);
             }
         };
 
@@ -491,18 +461,9 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             return minutes;
         }
 
-        window.login = () => window.loginOne();
-        window.loginOne = async () => {
-            const b64u = (buf) => { const b = new Uint8Array(buf); let x = ''; for (let i = 0; i < b.length; i++) x += String.fromCharCode(b[i]); return btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
-            const a = new Uint8Array(32); crypto.getRandomValues(a); const verifier = b64u(a);
-            const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)); const challenge = b64u(d);
-            const stA = new Uint8Array(16); crypto.getRandomValues(stA); const st = b64u(stA);
-            const redirectUri = location.origin + '/oauth/callback';
-            localStorage.setItem('ocone_pkce_' + st, JSON.stringify({ verifier, clientId: 'jega-tv', redirectUri }));
-            const q = new URLSearchParams({ response_type:'code', client_id:'jega-tv', redirect_uri:redirectUri, scope:'openid email profile services', state:st, code_challenge:challenge, code_challenge_method:'S256' });
-            location.href = 'https://account.opencard.uk/oauth/authorize?' + q.toString();
-        };
-        if (new URLSearchParams(location.search).get('one') === '1') { try { history.replaceState({}, '', location.pathname + location.hash); } catch (e) {} window.loginOne(); }
+        window.login = () => { loginOne('jega-tv').catch(() => {}); };
+        window.loginOne = window.login;
+        if (new URLSearchParams(location.search).get('one') === '1') { try { history.replaceState({}, '', location.pathname + location.hash); } catch (e) {} window.login(); }
         window.showToast = (m) => {
             const t = document.getElementById('toast');
             t.innerText = m; t.style.display='block';
@@ -526,12 +487,11 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             const grid = document.getElementById('newsGrid');
             grid.innerHTML = '<p>뉴스를 불러오는 중입니다...</p>';
             try {
-                const q = query(collection(db, "news"), orderBy("createdAt", "desc"));
-                const snap = await getDocs(q);
-                allNews = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                const j = await api('/api/joygonews2/news');
+                allNews = j.articles || [];
                 if(allNews.length > 0) document.getElementById('breakingTicker').innerText = allNews[0].title;
                 renderNewsList(filterKeyword);
-            } catch(e) { console.error(e); }
+            } catch(e) { console.error(e); grid.innerHTML = '<p>뉴스를 불러오지 못했습니다.</p>'; }
         };
 
         function renderNewsList(keyword = "") {
@@ -552,13 +512,13 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
                 card.className = 'news-item';
                 card.onclick = () => location.hash = `#/news/${news.id}`;
                 card.innerHTML = `
-                    <div class="video-wrapper"><iframe src="https://www.youtube.com/embed/${news.youtubeId}?controls=0"></iframe></div>
+                    <div class="video-wrapper"><iframe src="https://www.youtube.com/embed/${esc(news.youtubeId)}?controls=0"></iframe></div>
                     <div class="news-info">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="read-time-badge">⏱️ 약 ${readTime}분 분량</span>
                             <span style="font-size:11px; color:var(--text-muted);">조회수 ${news.views || 0}회</span>
                         </div>
-                        <h3>${news.title}</h3>
+                        <h3>${esc(news.title)}</h3>
                         <p>${news.content || ''}</p>
                     </div>
                 `;
@@ -574,33 +534,32 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             window.scrollTo(0,0);
             const area = document.getElementById('detailArea');
             area.innerHTML = '상세 내용을 불러오는 중...';
-            
-            const newsRef = doc(db, "news", id);
-            
+
             if (!sessionStorage.getItem(`viewed_${id}`)) {
-                try {
-                    await updateDoc(newsRef, { views: increment(1) });
-                    sessionStorage.setItem(`viewed_${id}`, 'true');
-                } catch(e) { console.error("Update views error:", e); }
+                try { await api(`/api/joygonews2/news/${encodeURIComponent(id)}/views`, { method: 'POST' }); sessionStorage.setItem(`viewed_${id}`, 'true'); }
+                catch(e) { console.error("Update views error:", e); }
             }
 
-            const snap = await getDoc(newsRef);
-            if(snap.exists()) {
-                const data = snap.data();
+            let data = null;
+            try { const j = await api(`/api/joygonews2/news/${encodeURIComponent(id)}`); data = j.article; }
+            catch(e) { console.error(e); }
+            if(data) {
                 const readTime = calculateReadTime(data.content || "");
                 const viewCount = data.views || 0;
                 area.innerHTML = `
-                    <h1 style="font-size:28px; margin-top:20px; line-height:1.4;">${data.title}</h1>
-                    <p style="color:var(--text-muted); font-size:13px;">Author: ${data.author || 'Anonymous'} | ${data.createdAt ? new Date(data.createdAt.seconds*1000).toLocaleString() : ''} | Views ${viewCount}</p>
+                    <h1 style="font-size:28px; margin-top:20px; line-height:1.4;">${esc(data.title)}</h1>
+                    <p style="color:var(--text-muted); font-size:13px;">Author: ${esc(data.author || 'Anonymous')} | ${data.createdAtMs ? new Date(data.createdAtMs).toLocaleString() : ''} | Views ${viewCount}</p>
                     <div class="detail-read-info">
                         ✨ <b>이 기사는 읽는 데 약 ${readTime}분 정도 소요됩니다.</b> 편안하게 감상해 보세요!
                     </div>
                     <div class="detail-video">
-                        <iframe width="100%" height="100%" src="https://www.youtube.com/embed/${data.youtubeId}" frameborder="0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                        <iframe width="100%" height="100%" src="https://www.youtube.com/embed/${esc(data.youtubeId)}" frameborder="0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                     </div>
-                    <div class="detail-content">${data.content}</div>
+                    <div class="detail-content">${data.content || ''}</div>
                 `;
                 initComments(id);
+            } else {
+                area.textContent = '뉴스를 찾을 수 없습니다.';
             }
         };
 
@@ -610,13 +569,12 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
         function renderPopularList() {
             autocompleteList.innerHTML = '<div class="autocomplete-header">🔥 인기 뉴스 TOP 10</div>';
             const popularNews = [...allNews].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 10);
-            
             popularNews.forEach((m, index) => {
                 const item = document.createElement('div');
                 item.className = 'autocomplete-item';
                 item.innerHTML = `
                     <span style="overflow:hidden; text-overflow:ellipsis;">
-                        <span class="item-rank">${index + 1}</span>${m.title}
+                        <span class="item-rank">${index + 1}</span>${esc(m.title)}
                     </span>
                     <span class="item-meta">${m.views || 0}회</span>
                 `;
@@ -631,18 +589,13 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
         }
 
         searchInput.addEventListener('focus', () => {
-            if (!searchInput.value.trim()) {
-                renderPopularList();
-            }
+            if (!searchInput.value.trim()) renderPopularList();
         });
 
         searchInput.addEventListener('input', (e) => {
             const val = e.target.value.trim().toLowerCase();
             autocompleteList.innerHTML = '';
-            if (!val) {
-                renderPopularList();
-                return;
-            }
+            if (!val) { renderPopularList(); return; }
             const matches = allNews.filter(n => n.title.toLowerCase().includes(val)).slice(0, 8);
             if (matches.length > 0) {
                 autocompleteList.innerHTML = '<div class="autocomplete-header">🔍 검색 결과</div>';
@@ -679,116 +632,118 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             }
         };
 
-        async function initComments(newsId) {
-            if(unsubscribeComments) unsubscribeComments();
-            const list = document.getElementById('commentList');
-            const q = query(collection(db, "news", newsId, "comments"), orderBy("createdAt", "asc"));
-            unsubscribeComments = onSnapshot(q, (snap) => {
-                document.getElementById('commentCount').innerText = snap.size;
-                list.innerHTML = '';
-                snap.docs.forEach(d => {
-                    const c = d.data();
-                    const isMyComment = auth.currentUser?.uid === c.uid;
-                    const card = document.createElement('div');
-                    card.className = 'comment-card';
-                    card.innerHTML = `
-                        <div class="comment-header">
-                            <img src="${c.userImg || 'https://via.placeholder.com/30'}" class="comment-user-img">
-                            <div>
-                                <span class="comment-name">${c.userName}</span>
-                                <span class="comment-date">${c.createdAt ? new Date(c.createdAt.seconds*1000).toLocaleString() : '방금 전'}</span>
-                            </div>
-                        </div>
-                        <div id="text-${d.id}">${c.text}</div>
-                        <div class="comment-actions">
-                            <span class="action-link" onclick="window.toggleReply('${d.id}')">답글</span>
-                            ${isMyComment ? `<span class="action-link" onclick="window.editComment('${d.id}', '${c.text.replace(/'/g, "\\'")}')">수정</span>` : ''}
-                            ${isMyComment ? `<span class="action-link red" onclick="window.deleteComment('${d.id}')">삭제</span>` : ''}
-                            <span class="action-link red" onclick="window.reportComment('${d.id}')">신고</span>
-                        </div>
-                        <div id="reply-box-${d.id}" class="reply-input-box">
-                            <textarea id="reply-input-${d.id}" class="comment-input" placeholder="답글을 남겨주세요." rows="2"></textarea>
-                            <button onclick="window.submitReply('${d.id}')" style="margin-top:5px; padding:5px 15px; background:var(--joygo-red); color:white; border:none; border-radius:5px; cursor:pointer;">답글 등록</button>
-                        </div>
-                        <div id="replies-${d.id}" class="reply-container"></div>
-                    `;
-                    list.appendChild(card);
-                    loadReplies(newsId, d.id);
-                });
-            }, (error) => {
-                console.error("Comment snapshot error:", error);
-            });
+        function stopComments() { if (commentTimer) { clearInterval(commentTimer); commentTimer = null; } }
+        function initComments(newsId) {
+            stopComments();
+            refreshComments(newsId);
+            commentTimer = setInterval(() => { refreshComments(newsId); }, 5000);
         }
-
-        async function loadReplies(newsId, commentId) {
-            const replyList = document.getElementById(`replies-${commentId}`);
-            const q = query(collection(db, "news", newsId, "comments", commentId, "replies"), orderBy("createdAt", "asc"));
-            onSnapshot(q, (snap) => {
-                if(!replyList) return;
-                replyList.innerHTML = snap.docs.map(rd => {
-                    const r = rd.data();
-                    return `
-                        <div style="font-size:13px; margin-bottom:10px; padding:5px 0; border-bottom: 1px dashed var(--border);">
-                            <strong>${r.userName}</strong>: ${r.text} 
-                            <small style="color:gray; margin-left:5px">${r.createdAt ? new Date(r.createdAt.seconds*1000).toLocaleTimeString() : '방금 전'}</small>
+        async function refreshComments(newsId) {
+            if (newsId !== currentNewsId) return;
+            const list = document.getElementById('commentList');
+            if (!list) return;
+            let comments;
+            try { comments = (await api(`/api/joygonews2/news/${encodeURIComponent(newsId)}/comments`)).comments || []; }
+            catch(e) { console.error("Comment load error:", e); return; }
+            if (newsId !== currentNewsId) return;
+            document.getElementById('commentCount').innerText = comments.length;
+            list.innerHTML = '';
+            commentMap = {};
+            if (!comments.length) { list.innerHTML = '<p style="text-align:center; color:gray; font-size:13px; padding:20px 0;">댓글이 없습니다.</p>'; return; }
+            comments.forEach(c => {
+                commentMap[c.id] = c;
+                const isMyComment = currentUser && currentUser.uid === c.uid;
+                const card = document.createElement('div');
+                card.className = 'comment-card';
+                card.innerHTML = `
+                    <div class="comment-header">
+                        <img src="${esc(c.userImg || 'https://www.gstatic.com/images/branding/product/2x/avatar_anonymous_96x96dp.png')}" class="comment-user-img">
+                        <div>
+                            <span class="comment-name">${esc(c.userName)}</span>
+                            <span class="comment-date">${c.createdAtMs ? new Date(c.createdAtMs).toLocaleString() : '방금 전'}</span>
                         </div>
-                    `;
-                }).join('');
-            }, (error) => {
-                console.error("Reply snapshot error:", error);
+                    </div>
+                    <div id="text-${esc(c.id)}">${esc(c.text)}</div>
+                    <div class="comment-actions">
+                        <span class="action-link" onclick="window.toggleReply('${esc(c.id)}')">답글</span>
+                        ${isMyComment ? `<span class="action-link" onclick="window.editComment('${esc(c.id)}')">수정</span>` : ''}
+                        ${isMyComment ? `<span class="action-link red" onclick="window.deleteComment('${esc(c.id)}')">삭제</span>` : ''}
+                        <span class="action-link red" onclick="window.reportComment('${esc(c.id)}')">신고</span>
+                    </div>
+                    <div id="reply-box-${esc(c.id)}" class="reply-input-box">
+                        <textarea id="reply-input-${esc(c.id)}" class="comment-input" placeholder="답글을 남겨주세요." rows="2"></textarea>
+                        <button onclick="window.submitReply('${esc(c.id)}')" style="margin-top:5px; padding:5px 15px; background:var(--joygo-red); color:white; border:none; border-radius:5px; cursor:pointer;">답글 등록</button>
+                    </div>
+                    <div id="replies-${esc(c.id)}" class="reply-container">
+                        ${(c.replies || []).map(r => `
+                            <div style="font-size:13px; margin-bottom:10px; padding:5px 0; border-bottom: 1px dashed var(--border); display:flex; justify-content:space-between; gap:8px;">
+                                <span><strong>${esc(r.userName)}</strong>: ${esc(r.text)} <small style="color:gray; margin-left:5px">${r.createdAtMs ? new Date(r.createdAtMs).toLocaleTimeString() : '방금 전'}</small></span>
+                                ${currentUser && currentUser.uid === r.uid ? `<span class="action-link red" style="cursor:pointer" onclick="window.deleteReply('${esc(c.id)}','${esc(r.id)}')">삭제</span>` : ''}
+                            </div>`).join('')}
+                    </div>
+                `;
+                list.appendChild(card);
             });
         }
 
         window.submitComment = async () => {
-            if(!auth.currentUser) return window.showToast("로그인이 필요합니다.");
+            if(!currentUser) return window.showToast("로그인이 필요합니다.");
             if(!userNickname) return window.showToast("닉네임 설정이 필요합니다.");
-            
             const input = document.getElementById('commentInput');
             const text = input.value.trim();
             if(!text) return;
             try {
-                await addDoc(collection(db, "news", currentNewsId, "comments"), {
-                    text: text, 
-                    uid: auth.currentUser.uid, 
-                    userName: userNickname,
-                    userImg: auth.currentUser.photoURL,
-                    createdAt: serverTimestamp()
-                });
+                await api(`/api/joygonews2/news/${encodeURIComponent(currentNewsId)}/comments`, { method: 'POST', body: { text } });
                 input.value = '';
                 window.showToast("댓글이 등록되었습니다.");
-            } catch(e) { window.showToast("등록 실패"); }
+                refreshComments(currentNewsId);
+            } catch(e) { window.showToast(e.message || "등록 실패"); }
         };
 
         window.submitReply = async (commentId) => {
-            if(!auth.currentUser) return window.showToast("로그인이 필요합니다.");
+            if(!currentUser) return window.showToast("로그인이 필요합니다.");
+            if(!userNickname) return window.showToast("닉네임 설정이 필요합니다.");
             const input = document.getElementById(`reply-input-${commentId}`);
             const text = input.value.trim();
             if(!text) return;
             try {
-                await addDoc(collection(db, "news", currentNewsId, "comments", commentId, "replies"), {
-                    text: text, 
-                    uid: auth.currentUser.uid, 
-                    userName: userNickname,
-                    createdAt: serverTimestamp()
-                });
+                await api(`/api/joygonews2/news/${encodeURIComponent(currentNewsId)}/comments/${encodeURIComponent(commentId)}/replies`, { method: 'POST', body: { text } });
                 input.value = '';
                 window.toggleReply(commentId);
                 window.showToast("답글이 등록되었습니다.");
-            } catch(e) { window.showToast("답글 등록 실패"); }
+                refreshComments(currentNewsId);
+            } catch(e) { window.showToast(e.message || "답글 등록 실패"); }
         };
 
         window.deleteComment = async (id) => {
             if(confirm("댓글을 삭제하시겠습니까?")) {
-                await deleteDoc(doc(db, "news", currentNewsId, "comments", id));
-                window.showToast("삭제되었습니다.");
+                try {
+                    await api(`/api/joygonews2/news/${encodeURIComponent(currentNewsId)}/comments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    window.showToast("삭제되었습니다.");
+                    refreshComments(currentNewsId);
+                } catch(e) { window.showToast(e.message || "삭제 실패"); }
             }
         };
 
-        window.editComment = async (id, oldText) => {
+        window.editComment = async (id) => {
+            const oldText = commentMap[id] ? commentMap[id].text : '';
             const newText = prompt("수정할 내용을 입력하세요:", oldText);
-            if(newText && newText !== oldText) {
-                await updateDoc(doc(db, "news", currentNewsId, "comments", id), { text: newText });
-                window.showToast("수정되었습니다.");
+            if(newText && newText.trim() && newText !== oldText) {
+                try {
+                    await api(`/api/joygonews2/news/${encodeURIComponent(currentNewsId)}/comments/${encodeURIComponent(id)}`, { method: 'PATCH', body: { text: newText.trim() } });
+                    window.showToast("수정되었습니다.");
+                    refreshComments(currentNewsId);
+                } catch(e) { window.showToast(e.message || "수정 실패"); }
+            }
+        };
+
+        window.deleteReply = async (commentId, replyId) => {
+            if(confirm("답글을 삭제하시겠습니까?")) {
+                try {
+                    await api(`/api/joygonews2/news/${encodeURIComponent(currentNewsId)}/comments/${encodeURIComponent(commentId)}/replies/${encodeURIComponent(replyId)}`, { method: 'DELETE' });
+                    window.showToast("삭제되었습니다.");
+                    refreshComments(currentNewsId);
+                } catch(e) { window.showToast(e.message || "삭제 실패"); }
             }
         };
 
@@ -800,14 +755,9 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
         window.reportComment = async (id) => {
             if(confirm("이 댓글을 신고하시겠습니까?")) {
                 try {
-                    await addDoc(collection(db, "reports"), {
-                        commentId: id,
-                        reporterUid: auth.currentUser?.uid || 'anonymous',
-                        reason: "부적절한 콘텐츠",
-                        createdAt: serverTimestamp()
-                    });
+                    await api('/api/joygonews2/reports', { method: 'POST', body: { commentId: id, newsId: currentNewsId, targetId: id, type: 'comment', reason: "부적절한 콘텐츠" } });
                     alert("신고가 접수되었습니다. 검토 후 처리하겠습니다.");
-                } catch(e) { window.showToast("신고 접수 실패"); }
+                } catch(e) { window.showToast(e.message || "신고 접수 실패"); }
             }
         };
 
@@ -826,6 +776,8 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`);
         };
 
+        window.addEventListener('pagehide', () => { stopComments(); });
+
         function handleRoute() {
             const hash = window.location.hash;
             const listView = document.getElementById('listView');
@@ -843,17 +795,20 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
                 detailView.style.display = 'block';
                 window.showDetail(hash.replace('#/news/', ''));
             } else if(hash.startsWith('#/search/')) {
+                stopComments();
                 listView.style.display = 'block';
                 detailView.style.display = 'none';
                 vodView.style.display = 'none';
                 window.loadNewsData(decodeURIComponent(hash.replace('#/search/', '')));
             } else if(hash === '#/vod') {
+                stopComments();
                 listView.style.display = 'none';
                 detailView.style.display = 'none';
                 vodView.style.display = 'block';
                 navVod.classList.add('active');
                 window.scrollTo(0,0);
             } else {
+                stopComments();
                 listView.style.display = 'block';
                 detailView.style.display = 'none';
                 vodView.style.display = 'none';
@@ -864,12 +819,9 @@ html[lang="en"] #oc-maint-notice .oc-mn-en{display:inline}
         window.addEventListener('hashchange', handleRoute);
         window.addEventListener('load', handleRoute);
 
-        onAuthStateChanged(auth, (user) => {
-            if(user) {
-                checkUserProfile(user);
-            } else {
-                updateAuthUI(null);
-            }
+        loadMe().then(user => {
+            if (user) { currentUser = user; checkUserProfile(user); }
+            else updateAuthUI(null);
         });
     </script>
 

@@ -27,7 +27,7 @@ export function parseChannel(value) {
     return { id: `soop:${channelId}`, platform: 'soop', platformLabel: 'SOOP', channelId, link: `https://play.sooplive.com/${channelId}` };
 }
 export function normalizeChannels(rows) {
-    const sorted = [...rows].sort((a,b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0) || String(a.id).localeCompare(String(b.id)));
+    const sorted = [...rows].sort((a,b) => (a.createdAtMs || a.createdAt?.seconds*1000 || 0) - (b.createdAtMs || b.createdAt?.seconds*1000 || 0) || String(a.id).localeCompare(String(b.id)));
     const seen = new Set();
     return sorted.flatMap(row => {
         const channel = parseChannel(row.link);
